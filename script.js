@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// ======================================
+// ==========================================
 // SETTINGS
-// ======================================
+// ==========================================
 
 const MODEL_URL = './Assets/Trucks/MAN/man-tgx.glb';
 
@@ -19,9 +19,9 @@ const retryButton = document.getElementById('retry-button');
 const controls = document.getElementById('controls');
 const hud = document.getElementById('hud');
 
-// ======================================
+// ==========================================
 // SCENE
-// ======================================
+// ==========================================
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d5);
@@ -34,11 +34,9 @@ const camera = new THREE.PerspectiveCamera(
   500
 );
 
-camera.position.set(0, 5, 34);
-
-// ======================================
+// ==========================================
 // RENDERER
-// ======================================
+// ==========================================
 
 let renderer;
 
@@ -48,10 +46,10 @@ try {
     powerPreference: 'high-performance'
   });
 } catch (error) {
-  showError(
-    'WEBGL_ERROR',
-    'Telefoningiz brauzerida WebGL ishga tushmadi. Chrome brauzerini yangilang yoki grafik imkoniyatlarini tekshiring.'
-  );
+  loadingStatus.textContent = 'WebGL ishga tushmadi';
+  errorBox.hidden = false;
+  errorMessage.textContent =
+    'WEBGL_ERROR: Telefon brauzeri 3D grafikani ishga tushira olmadi.';
   throw error;
 }
 
@@ -64,9 +62,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 game.prepend(renderer.domElement);
 
-// ======================================
+// ==========================================
 // LIGHTING
-// ======================================
+// ==========================================
 
 scene.add(
   new THREE.HemisphereLight(0xffffff, 0x68734b, 2)
@@ -77,9 +75,9 @@ sun.position.set(-30, 60, 20);
 sun.castShadow = true;
 scene.add(sun);
 
-// ======================================
+// ==========================================
 // 100 x 100 METER TERRAIN
-// ======================================
+// ==========================================
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(100, 100),
@@ -94,9 +92,9 @@ ground.position.y = -0.08;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// ======================================
+// ==========================================
 // ROAD
-// ======================================
+// ==========================================
 
 const road = new THREE.Mesh(
   new THREE.PlaneGeometry(11, 100),
@@ -110,7 +108,7 @@ road.rotation.x = -Math.PI / 2;
 road.position.y = 0;
 scene.add(road);
 
-// Road center lines
+// Road center markings
 for (let z = -45; z <= 45; z += 12) {
   const line = new THREE.Mesh(
     new THREE.PlaneGeometry(0.15, 6),
@@ -124,7 +122,7 @@ for (let z = -45; z <= 45; z += 12) {
   scene.add(line);
 }
 
-// Road borders
+// Road edges
 for (const x of [-5.7, 5.7]) {
   const edge = new THREE.Mesh(
     new THREE.BoxGeometry(0.12, 0.12, 100),
@@ -137,9 +135,9 @@ for (const x of [-5.7, 5.7]) {
   scene.add(edge);
 }
 
-// ======================================
-// TERRAIN DETAILS
-// ======================================
+// ==========================================
+// LANDSCAPE
+// ==========================================
 
 for (let i = 0; i < 18; i++) {
   const hill = new THREE.Mesh(
@@ -166,9 +164,9 @@ for (let i = 0; i < 18; i++) {
   scene.add(hill);
 }
 
-// ======================================
-// TRUCK
-// ======================================
+// ==========================================
+// MAN TGX TRUCK
+// ==========================================
 
 const truck = new THREE.Group();
 scene.add(truck);
@@ -180,6 +178,10 @@ let loadingFinished = false;
 
 const loader = new GLTFLoader();
 
+// ==========================================
+// LOADING SYSTEM
+// ==========================================
+
 function setProgress(percent, status) {
   const value = Math.max(0, Math.min(100, percent));
 
@@ -190,12 +192,10 @@ function setProgress(percent, status) {
 
 function showError(type, description) {
   loadingStatus.textContent = 'Yuklash muvaffaqiyatsiz';
+
   errorBox.hidden = false;
   errorMessage.textContent =
     'Xatolik turi: ' + type + '. ' + description;
-
-  progressBar.style.width = '0%';
-  progressPercent.textContent = '0%';
 
   controls.hidden = true;
   hud.hidden = true;
@@ -211,147 +211,145 @@ function startGame() {
   loadingFinished = true;
 }
 
-// ======================================
-// LOAD REAL MAN TGX GLB
-// ======================================
+// ==========================================
+// LOAD MODEL
+// ==========================================
 
-async function loadTruck() {
+function loadTruck() {
   controls.hidden = true;
   hud.hidden = true;
   loadingScreen.hidden = false;
   errorBox.hidden = true;
 
+  truck.clear();
+  truckReady = false;
+  loadingFinished = false;
+
   setProgress(0, 'MAN TGX fayli tekshirilmoqda...');
 
-  if (truckReady) {
-    truck.clear();
-    truckReady = false;
-  }
-
-  try {
-    // Check whether the exact file exists
-    const response = await fetch(MODEL_URL, {
-      method: 'HEAD',
-      cache: 'no-store'
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw {
-          type: 'FILE_NOT_FOUND',
-          message: 'man-tgx.glb fayli topilmadi. GitHub papkasidagi fayl nomi va manzilini tekshiring.'
-        };
-      }
-
-      throw {
-        type: 'HTTP_ERROR',
-        message: 'Server xatolik qaytardi: HTTP ' + response.status
-      };
-    }
-
-    setProgress(5, 'MAN TGX yuklanmoqda...');
-
-    loader.load(
-      MODEL_URL,
-
-      (gltf) => {
-        try {
-          setProgress(95, '3D model sahnaga joylashtirilmoqda...');
-
-          const model = gltf.scene;
-
-          if (!model) {
-            throw new Error('3D sahna topilmadi');
-          }
-
-          // Calculate dimensions
-          const originalBox = new THREE.Box3().setFromObject(model);
-          const originalSize = originalBox.getSize(
-            new THREE.Vector3()
-          );
-
-          const largest = Math.max(
-            originalSize.x,
-            originalSize.y,
-            originalSize.z
-          );
-
-          if (!largest || !Number.isFinite(largest)) {
-            throw new Error('Model o‘lchami noto‘g‘ri');
-          }
-
-          // Model size
-          model.scale.setScalar(8 / largest);
-
-          // Center model and place on ground
-          const box = new THREE.Box3().setFromObject(model);
-          const center = box.getCenter(new THREE.Vector3());
-
-          model.position.x -= center.x;
-          model.position.y -= box.min.y;
-          model.position.z -= center.z;
-
-          // Enable shadows
-          model.traverse((obj) => {
-            if (obj.isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-            }
-          });
-
-          truck.add(model);
-          truckReady = true;
-
-          setProgress(100, 'MAN TGX 2010 V8 tayyor!');
-
-          setTimeout(() => {
-            if (truckReady) startGame();
-          }, 500);
-
-        } catch (error) {
-          showError(
-            'MODEL_PROCESSING_ERROR',
-            'Model sahnaga joylashtirilmadi: ' + error.message
+  fetch(MODEL_URL, { method: 'HEAD', cache: 'no-store' })
+    .then(response => {
+      if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error(
+            'FILE_NOT_FOUND: man-tgx.glb fayli topilmadi.'
           );
         }
-      },
 
-      (progress) => {
-        if (progress.total > 0) {
-          const percent = 5 + (
-            progress.loaded / progress.total
-          ) * 85;
-
-          setProgress(
-            percent,
-            'MAN TGX yuklanmoqda...'
-          );
-        } else {
-          loadingStatus.textContent =
-            'MAN TGX yuklanmoqda...';
-        }
-      },
-
-      (error) => {
-        showError(
-          'MODEL_LOAD_ERROR',
-          'GLB fayli o‘qilmadi. Fayl buzilgan yoki ichki 3D ma’lumotlarida muammo bor.'
+        throw new Error(
+          'HTTP_ERROR: Server javobi ' + response.status
         );
-        console.error(error);
       }
-    );
 
-  } catch (error) {
-    showError(
-      error.type || 'NETWORK_ERROR',
-      error.message || 'Internet yoki server bilan aloqa uzildi.'
-    );
-  }
+      setProgress(5, 'MAN TGX yuklanmoqda...');
+
+      loader.load(
+        MODEL_URL,
+
+        (gltf) => {
+          try {
+            const model = gltf.scene;
+
+            if (!model) {
+              throw new Error('3D model topilmadi');
+            }
+
+            // Calculate model dimensions
+            const originalBox = new THREE.Box3()
+              .setFromObject(model);
+
+            const originalSize = originalBox.getSize(
+              new THREE.Vector3()
+            );
+
+            const largest = Math.max(
+              originalSize.x,
+              originalSize.y,
+              originalSize.z
+            );
+
+            if (!largest || !Number.isFinite(largest)) {
+              throw new Error('Model o‘lchami noto‘g‘ri');
+            }
+
+            // Model scale
+            model.scale.setScalar(8 / largest);
+
+            // Center model and place wheels on ground
+            const box = new THREE.Box3()
+              .setFromObject(model);
+
+            const center = box.getCenter(
+              new THREE.Vector3()
+            );
+
+            model.position.x -= center.x;
+            model.position.y -= box.min.y;
+            model.position.z -= center.z;
+
+            // Shadows
+            model.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+
+            truck.add(model);
+            truckReady = true;
+
+            setProgress(100, 'MAN TGX 2010 V8 tayyor!');
+
+            setTimeout(() => {
+              if (truckReady) {
+                startGame();
+              }
+            }, 500);
+
+          } catch (error) {
+            showError(
+              'MODEL_PROCESSING_ERROR',
+              error.message
+            );
+          }
+        },
+
+        (progress) => {
+          if (progress.total > 0) {
+            const percent = 5 +
+              (progress.loaded / progress.total) * 85;
+
+            setProgress(
+              percent,
+              'MAN TGX yuklanmoqda...'
+            );
+          } else {
+            loadingStatus.textContent =
+              'MAN TGX yuklanmoqda...';
+          }
+        },
+
+        (error) => {
+          showError(
+            'MODEL_LOAD_ERROR',
+            'GLB fayli o‘qilmadi. Fayl buzilgan yoki format noto‘g‘ri.'
+          );
+
+          console.error(error);
+        }
+      );
+    })
+    .catch(error => {
+      showError(
+        'FILE_OR_NETWORK_ERROR',
+        error.message
+      );
+    });
 }
 
-// ======================================
-// CONTROLS
-// ======================================
+// ==========================================
+// DRIVING CONTROLS
+// ==========================================
 
 const input = {
   gas: false,
@@ -363,6 +361,8 @@ const input = {
 function bindButton(id, key) {
   const element = document.getElementById(id);
 
+  if (!element) return;
+
   element.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     input[key] = true;
@@ -370,13 +370,15 @@ function bindButton(id, key) {
     element.setPointerCapture(event.pointerId);
   });
 
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(
-    (eventName) => {
-      element.addEventListener(eventName, () => {
-        input[key] = false;
-      });
-    }
-  );
+  [
+    'pointerup',
+    'pointercancel',
+    'lostpointercapture'
+  ].forEach(eventName => {
+    element.addEventListener(eventName, () => {
+      input[key] = false;
+    });
+  });
 }
 
 bindButton('gas', 'gas');
@@ -384,11 +386,86 @@ bindButton('brake', 'brake');
 bindButton('left', 'left');
 bindButton('right', 'right');
 
-retryButton.addEventListener('click', loadTruck);
+// ==========================================
+// EXTERNAL 360 CAMERA
+// ==========================================
 
-// ======================================
-// DRIVING
-// ======================================
+let cameraAngle = Math.PI;
+let cameraHeight = 5;
+let cameraDistance = 14;
+
+let dragging = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  dragging = true;
+
+  lastPointerX = event.clientX;
+  lastPointerY = event.clientY;
+
+  renderer.domElement.setPointerCapture(event.pointerId);
+});
+
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (!dragging) return;
+
+  const dx = event.clientX - lastPointerX;
+  const dy = event.clientY - lastPointerY;
+
+  cameraAngle -= dx * 0.008;
+
+  cameraHeight = THREE.MathUtils.clamp(
+    cameraHeight + dy * 0.04,
+    2,
+    14
+  );
+
+  lastPointerX = event.clientX;
+  lastPointerY = event.clientY;
+});
+
+function stopCameraDrag() {
+  dragging = false;
+}
+
+renderer.domElement.addEventListener(
+  'pointerup',
+  stopCameraDrag
+);
+
+renderer.domElement.addEventListener(
+  'pointercancel',
+  stopCameraDrag
+);
+
+// ==========================================
+// CAMERA FOLLOW
+// ==========================================
+
+function updateCamera() {
+  const target = new THREE.Vector3(
+    truck.position.x,
+    2,
+    truck.position.z
+  );
+
+  camera.position.set(
+    truck.position.x +
+      Math.sin(cameraAngle) * cameraDistance,
+
+    truck.position.y + cameraHeight,
+
+    truck.position.z +
+      Math.cos(cameraAngle) * cameraDistance
+  );
+
+  camera.lookAt(target);
+}
+
+// ==========================================
+// ENGINE AND STEERING
+// ==========================================
 
 let speed = 0;
 let steering = 0;
@@ -401,36 +478,64 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   if (truckReady && loadingFinished) {
-    if (input.gas) speed += 12 * dt;
-    else speed -= 2 * dt;
 
-    if (input.brake) speed -= 25 * dt;
+    // Acceleration
+    if (input.gas) {
+      speed += 12 * dt;
+    } else {
+      speed -= 2 * dt;
+    }
+
+    // Brake
+    if (input.brake) {
+      speed -= 25 * dt;
+    }
 
     speed = THREE.MathUtils.clamp(speed, 0, 120);
 
-    if (input.left) steering -= 1.5 * dt;
-    if (input.right) steering += 1.5 * dt;
+    // Steering
+    let targetSteering = 0;
 
-    steering *= 0.98;
-    steering = THREE.MathUtils.clamp(
-      steering, -0.65, 0.65
+    if (input.left) {
+      targetSteering = -0.55;
+    }
+
+    if (input.right) {
+      targetSteering = 0.55;
+    }
+
+    steering = THREE.MathUtils.lerp(
+      steering,
+      targetSteering,
+      Math.min(1, dt * 5)
     );
 
-    truck.position.z -= speed * dt * 0.12;
+    // Turn truck
+    truck.rotation.y = steering * 0.8;
 
-    // Keep truck inside the 100m terrain
-    truck.position.z = THREE.MathUtils.clamp(
-      truck.position.z, -38, 38
-    );
+    // Move FORWARD in model's +Z direction
+    const distance = speed * dt * 0.12;
 
-    truck.position.x += steering * speed * dt * 0.025;
+    truck.position.x +=
+      Math.sin(truck.rotation.y) * distance;
 
+    truck.position.z +=
+      Math.cos(truck.rotation.y) * distance;
+
+    // Terrain boundaries
     truck.position.x = THREE.MathUtils.clamp(
-      truck.position.x, -3.5, 3.5
+      truck.position.x,
+      -40,
+      40
     );
 
-    truck.rotation.y = -steering * 0.25;
+    truck.position.z = THREE.MathUtils.clamp(
+      truck.position.z,
+      -40,
+      40
+    );
 
+    // Speed and gear
     document.getElementById('speed').textContent =
       Math.round(speed);
 
@@ -438,27 +543,16 @@ function animate() {
       speed < 1 ? 'N' : 'D';
   }
 
-  // Follow camera
-  camera.position.x +=
-    (truck.position.x - camera.position.x) * 0.04;
-
-  camera.position.z = truck.position.z + 14;
-  camera.position.y = 5;
-
-  camera.lookAt(
-    truck.position.x,
-    1.8,
-    truck.position.z - 3
-  );
+  updateCamera();
 
   renderer.render(scene, camera);
 }
 
 animate();
 
-// ======================================
+// ==========================================
 // RESIZE
-// ======================================
+// ==========================================
 
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -467,6 +561,12 @@ window.addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
-// START
+// ==========================================
+// RETRY
+// ==========================================
+
+retryButton.addEventListener('click', loadTruck);
+
+// START GAME
 loadTruck();
-  
+              
