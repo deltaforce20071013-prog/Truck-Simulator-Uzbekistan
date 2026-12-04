@@ -1,17 +1,28 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
-const MODEL_URL = "./Assets/Trucks/MAN/man-tgx.glb";
+// ===============================
+// ASSET
+// ===============================
 
-const $ = id => document.getElementById(id);
+const MODEL_URL =
+  "./Assets/Trucks/MAN/man-tgx.glb";
+
+// ===============================
+// SCENE
+// ===============================
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 90, 200);
+scene.background = new THREE.Color(0x87b7d5);
+scene.fog = new THREE.Fog(0x87b7d5, 80, 230);
 
 const camera = new THREE.PerspectiveCamera(
-  65, innerWidth / innerHeight, 0.1, 500
+  60,
+  innerWidth / innerHeight,
+  0.1,
+  500
 );
 
 const renderer = new THREE.WebGLRenderer({
@@ -20,232 +31,421 @@ const renderer = new THREE.WebGLRenderer({
 });
 
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById("game").prepend(renderer.domElement);
 
-document.body.appendChild(renderer.domElement);
-renderer.domElement.style.cssText =
-  "position:fixed;inset:0;z-index:0;touch-action:none";
+// ===============================
+// LIGHTS
+// ===============================
 
-// LIGHT
-scene.add(new THREE.HemisphereLight(0xffffff, 0x586044, 2));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 2));
 
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(-30, 50, 20);
-sun.castShadow = true;
-scene.add(sun);
+const sunlight = new THREE.DirectionalLight(0xffffff, 2.5);
+sunlight.position.set(-30, 60, 25);
+sunlight.castShadow = true;
+sunlight.shadow.mapSize.set(2048, 2048);
+scene.add(sunlight);
 
-// GROUND
+// ===============================
+// WORLD 100 x 100
+// ===============================
+
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(100, 100),
-  new THREE.MeshStandardMaterial({ color: 0x527b3c })
+  new THREE.MeshStandardMaterial({ color: 0x477744 })
 );
+
 ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.03;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// ROAD
 const road = new THREE.Mesh(
   new THREE.PlaneGeometry(11, 100),
-  new THREE.MeshStandardMaterial({ color: 0x303236 })
+  new THREE.MeshStandardMaterial({ color: 0x292929 })
 );
+
 road.rotation.x = -Math.PI / 2;
-road.position.y = 0.03;
+road.position.y = 0;
+road.receiveShadow = true;
 scene.add(road);
 
-for (let z = -46; z < 50; z += 8) {
+const lineMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffffff
+});
+
+for (let z = -45; z < 50; z += 10) {
   const line = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.15, 4),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
+    new THREE.PlaneGeometry(0.18, 4),
+    lineMaterial
   );
   line.rotation.x = -Math.PI / 2;
-  line.position.set(0, 0.05, z);
+  line.position.set(0, 0.015, z);
   scene.add(line);
 }
 
-// TRUCK
-const truck = new THREE.Group();
-truck.position.set(0, 0, 20);
-scene.add(truck);
+// ===============================
+// VEHICLE
+// ===============================
 
-// Model guruhlari
+const vehicle = new THREE.Group();
+scene.add(vehicle);
+
 let truckModel = null;
-let wheelData = [];
-let modelLoaded = false;
 
-// Loading
-const loadingScreen = $("loadingScreen");
-const loadingBar = $("loadingBar");
-const loadingPercent = $("loadingPercent");
-const loadingStatus = $("loadingStatus");
-const errorBox = $("errorBox");
-const retryButton = $("retryButton");
-const controls = $("controls");
+const frontWheels = [];
+const rearWheels = [];
 
-function setProgress(value, message) {
-  const p = Math.round(Math.max(0, Math.min(100, value)));
-  if (loadingBar) loadingBar.style.width = p + "%";
-  if (loadingPercent) loadingPercent.textContent = p + "%";
-  if (message && loadingStatus) loadingStatus.textContent = message;
-}
+let wheelRadius = 0.55;
 
-function showError(message) {
-  if (loadingStatus) loadingStatus.textContent = "YUKLASH XATOSI";
-  if (errorBox) {
-    errorBox.style.display = "block";
-    errorBox.textContent = message;
+// Model coordinates:
+// X = vehicle width
+// Y = height
+// Z = vehicle length
+// Front = positive Z
+// Wheel axle = X
+// Steering axis = Y
+
+// ===============================
+// SPLIT DISCONNECTED MESH PARTS
+// ===============================
+
+function splitComponents(sourceGeometry) {
+  let geometry = sourceGeometry.clone();
+
+  geometry = mergeVertices(geometry, 0.0001);
+
+  const position = geometry.getAttribute("position");
+  const index = geometry.index;
+
+  if (!position || !index) return [];
+
+  const parent = Array.from(
+    { length: position.count },
+    (_, i) => i
+  );
+
+  function find(x) {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
   }
-  if (retryButton) retryButton.style.display = "block";
-  console.error(message);
+
+  function unite(a, b) {
+    const ra = find(a);
+    const rb = find(b);
+
+    if (ra !== rb) parent[rb] = ra;
+  }
+
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+
+    unite(a, b);
+    unite(b, c);
+  }
+
+  const groups = new Map();
+
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const root = find(a);
+
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(
+      index.getX(i),
+      index.getX(i + 1),
+      index.getX(i + 2)
+    );
+  }
+
+  const result = [];
+
+  for (const indices of groups.values()) {
+    if (indices.length < 30) continue;
+
+    const used = [...new Set(indices)];
+    const center = new THREE.Vector3();
+
+    for (const id of used) {
+      center.x += position.getX(id);
+      center.y += position.getY(id);
+      center.z += position.getZ(id);
+    }
+
+    center.divideScalar(used.length);
+
+    const newGeometry = new THREE.BufferGeometry();
+
+    for (const [name, attribute] of Object.entries(
+      geometry.attributes
+    )) {
+      const values = [];
+
+      for (const id of used) {
+        for (let k = 0; k < attribute.itemSize; k++) {
+          let value = attribute.array[
+            id * attribute.itemSize + k
+          ];
+
+          if (name === "position") {
+            if (k === 0) value -= center.x;
+            if (k === 1) value -= center.y;
+            if (k === 2) value -= center.z;
+          }
+
+          values.push(value);
+        }
+      }
+
+      newGeometry.setAttribute(
+        name,
+        new THREE.Float32BufferAttribute(
+          values,
+          attribute.itemSize
+        )
+      );
+    }
+
+    const remap = new Map(
+      used.map((oldId, newId) => [oldId, newId])
+    );
+
+    const newIndices = indices.map(id => remap.get(id));
+    newGeometry.setIndex(newIndices);
+    newGeometry.computeBoundingBox();
+    newGeometry.computeBoundingSphere();
+
+    result.push({ geometry: newGeometry, center });
+  }
+
+  geometry.dispose();
+  return result;
 }
 
-if (retryButton) retryButton.onclick = () => location.reload();
+// ===============================
+// WHEEL RIG
+// ===============================
 
-// WHEEL DETECTION
-function findWheels(model) {
+function makeWheelRig(mesh, type) {
+  const parent = mesh.parent;
+
+  mesh.updateMatrix();
+
+  // Move geometry into the original parent's coordinate system.
+  const bakedGeometry = mesh.geometry.clone();
+  bakedGeometry.applyMatrix4(mesh.matrix);
+
+  const pieces = splitComponents(bakedGeometry);
+  bakedGeometry.dispose();
+
+  if (!pieces.length) {
+    console.warn("Wheel geometry could not be split:", mesh.name);
+    return;
+  }
+
   const wheels = [];
 
-  model.updateMatrixWorld(true);
+  for (const piece of pieces) {
+    const box = new THREE.Box3().setFromBufferAttribute(
+      piece.geometry.getAttribute("position")
+    );
 
-  model.traverse(obj => {
-    if (!obj.isMesh) return;
+    const size = new THREE.Vector3();
+    box.getSize(size);
 
-    const name = (obj.name || "").toLowerCase();
-
-    const looksLikeWheel =
-      /wheel|tire|tyre|reifen|rad/.test(name);
-
-    if (!looksLikeWheel) return;
-
-    const worldPosition = new THREE.Vector3();
-    obj.getWorldPosition(worldPosition);
-
-    const parent = obj.parent;
-    if (!parent) return;
-
-    // Har bir g'ildirak uchun alohida pivot
-    const pivot = new THREE.Group();
-
-    parent.add(pivot);
-    pivot.position.copy(parent.worldToLocal(worldPosition.clone()));
-
-    // Meshni pivot ichiga ko'chirish, dunyodagi joyini saqlash
-    const worldMatrix = obj.matrixWorld.clone();
-
-    pivot.attach(obj);
-
-    const wheel = {
-      mesh: obj,
-      pivot,
-      originalRotation: obj.rotation.clone(),
-      front: worldPosition.z > 0,
-      radius: 0.55
-    };
-
-    wheels.push(wheel);
-  });
-
-  return wheels;
-}
-
-// MODEL LOAD
-function loadTruck() {
-  setProgress(2, "MAN TGX yuklanmoqda...");
-
-  const loader = new GLTFLoader();
-
-  loader.load(
-    MODEL_URL,
-    gltf => {
-      try {
-        truckModel = gltf.scene;
-
-        const box = new THREE.Box3().setFromObject(truckModel);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-
-        const largest = Math.max(size.x, size.y, size.z);
-
-        if (!largest) throw new Error("Model o'lchami noto'g'ri.");
-
-        truckModel.scale.setScalar(8 / largest);
-
-        const scaledBox = new THREE.Box3().setFromObject(truckModel);
-        const center = new THREE.Vector3();
-        scaledBox.getCenter(center);
-
-        truckModel.position.x -= center.x;
-        truckModel.position.z -= center.z;
-        truckModel.position.y -= scaledBox.min.y;
-
-        truck.add(truckModel);
-
-        wheelData = findWheels(truckModel);
-
-        modelLoaded = true;
-
-        console.log("Topilgan g'ildiraklar:", wheelData.length);
-
-        setProgress(100, "MAN TGX tayyor!");
-
-        setTimeout(() => {
-          if (loadingScreen) loadingScreen.style.display = "none";
-          if (controls) controls.style.display = "flex";
-        }, 400);
-
-      } catch (e) {
-        showError("Model xatosi: " + e.message);
-      }
-    },
-    xhr => {
-      if (xhr.total > 0) {
-        setProgress(5 + xhr.loaded / xhr.total * 95);
-      }
-    },
-    error => {
-      showError("MAN modeli yuklanmadi.");
-      console.error(error);
+    // Reject tiny non-wheel fragments.
+    if (size.x < 0.15 || size.y < 0.15 || size.z < 0.15) {
+      piece.geometry.dispose();
+      continue;
     }
-  );
+
+    const pivot = new THREE.Group();
+    pivot.position.copy(piece.center);
+
+    const wheelMesh = new THREE.Mesh(
+      piece.geometry,
+      mesh.material
+    );
+
+    wheelMesh.castShadow = true;
+    wheelMesh.receiveShadow = true;
+
+    pivot.add(wheelMesh);
+    parent.add(pivot);
+
+    pivot.userData.rollAngle = 0;
+    pivot.userData.radius = Math.max(
+      size.y,
+      size.z
+    ) / 2;
+
+    pivot.userData.steerAngle = 0;
+    pivot.userData.wheelType = type;
+
+    wheels.push(pivot);
+  }
+
+  parent.remove(mesh);
+  mesh.geometry.dispose();
+
+  if (type === "front") {
+    frontWheels.push(...wheels);
+  } else {
+    rearWheels.push(...wheels);
+  }
 }
 
-loadTruck();
+// ===============================
+// LOAD MAN MODEL
+// ===============================
 
-// CONTROLS
-let speed = 0;
-let gas = false;
-let brake = false;
-let left = false;
-let right = false;
-let steering = 0;
+const loader = new GLTFLoader();
 
-function hold(id, callback) {
-  const el = $(id);
-  if (!el) return;
+loader.load(
+  MODEL_URL,
+  gltf => {
+    truckModel = gltf.scene;
 
-  el.addEventListener("pointerdown", e => {
+    truckModel.updateMatrixWorld(true);
+
+    const wheelFrontMesh = [];
+    const wheelRearMesh = [];
+
+    truckModel.traverse(obj => {
+      if (!obj.isMesh) return;
+
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+
+      if (obj.name === "Object_25") {
+        wheelFrontMesh.push(obj);
+      }
+
+      if (obj.name === "Object_28") {
+        wheelRearMesh.push(obj);
+      }
+    });
+
+    if (!wheelFrontMesh.length || !wheelRearMesh.length) {
+      document.getElementById("message").textContent =
+        "Ogohlantirish: GLB mesh nomlari mos kelmadi";
+      console.error(
+        "Expected Object_25 and Object_28. Check the actual GLB."
+      );
+    }
+
+    wheelFrontMesh.forEach(mesh => {
+      makeWheelRig(mesh, "front");
+    });
+
+    wheelRearMesh.forEach(mesh => {
+      makeWheelRig(mesh, "rear");
+    });
+
+    // Fit model to ground and center it.
+    const bounds = new THREE.Box3().setFromObject(truckModel);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+
+    bounds.getSize(size);
+    bounds.getCenter(center);
+
+    // Scale only if the model is unusually large.
+    const scale = 4.3 / size.y;
+    truckModel.scale.setScalar(scale);
+
+    truckModel.position.x = -center.x * scale;
+    truckModel.position.z = -center.z * scale;
+    truckModel.position.y = -bounds.min.y * scale;
+
+    vehicle.add(truckModel);
+
+    // Scale wheel radius with the model.
+    wheelRadius *= scale;
+
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("message").textContent =
+      `MAN tayyor | Old: ${frontWheels.length} | Orqa: ${rearWheels.length}`;
+
+    console.log("Front wheels:", frontWheels.length);
+    console.log("Rear wheels:", rearWheels.length);
+    console.log("Model dimensions:", size);
+
+    camera.position.set(8, 5, -10);
+    camera.lookAt(vehicle.position);
+  },
+  progress => {
+    if (progress.total > 0) {
+      const percent = Math.round(
+        progress.loaded / progress.total * 100
+      );
+
+      document.getElementById("loadingText").textContent =
+        `MAN TGX yuklanmoqda: ${percent}%`;
+
+      document.getElementById("progressBar").style.width =
+        percent + "%";
+    }
+  },
+  error => {
+    console.error(error);
+    document.getElementById("loadingText").textContent =
+      "Model yuklanmadi. GLB manzilini tekshiring.";
+  }
+);
+
+// ===============================
+// INPUT
+// ===============================
+
+const input = {
+  gas: false,
+  brake: false,
+  left: false,
+  right: false
+};
+
+function holdButton(id, key) {
+  const button = document.getElementById(id);
+
+  button.addEventListener("pointerdown", e => {
     e.preventDefault();
-    el.setPointerCapture(e.pointerId);
-    callback(true);
+    input[key] = true;
+    button.classList.add("active");
+    button.setPointerCapture(e.pointerId);
   });
 
-  const release = () => callback(false);
+  const release = e => {
+    e.preventDefault();
+    input[key] = false;
+    button.classList.remove("active");
+  };
 
-  el.addEventListener("pointerup", release);
-  el.addEventListener("pointercancel", release);
-  el.addEventListener("lostpointercapture", release);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("lostpointercapture", release);
 }
 
-hold("gas", v => gas = v);
-hold("brake", v => brake = v);
-hold("left", v => left = v);
-hold("right", v => right = v);
+holdButton("gas", "gas");
+holdButton("brake", "brake");
+holdButton("left", "left");
+holdButton("right", "right");
 
-// CAMERA
-let cameraAngle = Math.PI;
+// ===============================
+// CAMERA DRAG
+// ===============================
+
+let cameraAngle = 0;
 let cameraHeight = 5;
-let cameraDistance = 14;
+let cameraDistance = 11;
 
 let dragging = false;
 let lastX = 0;
@@ -255,7 +455,6 @@ renderer.domElement.addEventListener("pointerdown", e => {
   dragging = true;
   lastX = e.clientX;
   lastY = e.clientY;
-  renderer.domElement.setPointerCapture(e.pointerId);
 });
 
 renderer.domElement.addEventListener("pointermove", e => {
@@ -263,100 +462,156 @@ renderer.domElement.addEventListener("pointermove", e => {
 
   cameraAngle -= (e.clientX - lastX) * 0.008;
   cameraHeight += (e.clientY - lastY) * 0.025;
-  cameraHeight = THREE.MathUtils.clamp(cameraHeight, 2, 14);
+
+  cameraHeight = THREE.MathUtils.clamp(
+    cameraHeight, 1.5, 15
+  );
 
   lastX = e.clientX;
   lastY = e.clientY;
 });
 
-renderer.domElement.addEventListener("pointerup", () => dragging = false);
-renderer.domElement.addEventListener("pointercancel", () => dragging = false);
+renderer.domElement.addEventListener("pointerup", () => {
+  dragging = false;
+});
 
-// CAMERA UPDATE
-function updateCamera() {
-  const angle = cameraAngle + truck.rotation.y - Math.PI;
+renderer.domElement.addEventListener("pointercancel", () => {
+  dragging = false;
+});
 
-  camera.position.set(
-    truck.position.x + Math.sin(angle) * cameraDistance,
-    cameraHeight,
-    truck.position.z + Math.cos(angle) * cameraDistance
-  );
+document.getElementById("cameraReset").onclick = () => {
+  cameraAngle = 0;
+  cameraHeight = 5;
+  cameraDistance = 11;
+};
 
-  camera.lookAt(
-    truck.position.x,
-    truck.position.y + 2,
-    truck.position.z
-  );
-}
+// ===============================
+// PHYSICS
+// ===============================
 
-// WHEEL ANIMATION
-function updateWheels(dt) {
-  for (const wheel of wheelData) {
-    // Faqat old g'ildiraklar rul bilan buriladi.
-    // Bu yerda pivotning asl koordinatasi saqlanadi.
-    if (wheel.front) {
-      wheel.pivot.rotation.y = steering * 0.45;
-    }
+let speed = 0;
+let steering = 0;
+let steeringTarget = 0;
 
-    // Aylanishni g'ildirak meshining o'ziga qo'shamiz.
-    // Asl o'q aniqlanmaganligi sababli bu taxminiy lokal X o'qi.
-    wheel.mesh.rotation.x =
-      wheel.originalRotation.x + speed * dt / wheel.radius;
-  }
-}
+const maxSpeed = 22;
+const acceleration = 9;
+const braking = 18;
+const friction = 2.2;
 
-// GAME LOOP
 const clock = new THREE.Clock();
+
+function updatePhysics(dt) {
+  if (input.gas) {
+    speed += acceleration * dt;
+  } else if (input.brake) {
+    speed -= braking * dt;
+  } else {
+    if (speed > 0) {
+      speed = Math.max(0, speed - friction * dt);
+    } else if (speed < 0) {
+      speed = Math.min(0, speed + friction * dt);
+    }
+  }
+
+  speed = THREE.MathUtils.clamp(speed, -8, maxSpeed);
+
+  const direction =
+    (input.left ? 1 : 0) -
+    (input.right ? 1 : 0);
+
+  steeringTarget = direction * 0.48;
+
+  steering = THREE.MathUtils.damp(
+    steering,
+    steeringTarget,
+    7,
+    dt
+  );
+
+  // Rotate the vehicle only while moving.
+  if (Math.abs(speed) > 0.05) {
+    vehicle.rotation.y +=
+      steering * speed * 0.018 * dt * 60;
+  }
+
+  const movement = speed * dt;
+
+  // Vehicle forward direction is local +Z.
+  vehicle.position.x +=
+    Math.sin(vehicle.rotation.y) * movement;
+
+  vehicle.position.z +=
+    Math.cos(vehicle.rotation.y) * movement;
+
+  // FRONT: steering and rolling.
+  for (const wheel of frontWheels) {
+    wheel.rotation.y = steering;
+
+    wheel.rotation.x -=
+      movement / Math.max(wheel.userData.radius, 0.2);
+  }
+
+  // REAR: rolling only. Never steering.
+  for (const wheel of rearWheels) {
+    wheel.rotation.x -=
+      movement / Math.max(wheel.userData.radius, 0.2);
+  }
+
+  document.getElementById("speed").innerHTML =
+    `${Math.abs(Math.round(speed * 3.6))} <small>km/h</small>`;
+
+  document.getElementById("gear").textContent =
+    speed > 0.1 ? "D" : speed < -0.1 ? "R" : "N";
+}
+
+// ===============================
+// CAMERA FOLLOW
+// ===============================
+
+function updateCamera(dt) {
+  const target = new THREE.Vector3(
+    vehicle.position.x,
+    vehicle.position.y + 1.5,
+    vehicle.position.z
+  );
+
+  const desired = new THREE.Vector3(
+    Math.sin(cameraAngle) * cameraDistance,
+    cameraHeight,
+    -Math.cos(cameraAngle) * cameraDistance
+  );
+
+  desired.add(target);
+
+  camera.position.lerp(desired, 1 - Math.exp(-4 * dt));
+  camera.lookAt(target);
+}
+
+// ===============================
+// ANIMATION
+// ===============================
 
 function animate() {
   requestAnimationFrame(animate);
 
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.04);
 
-  if (modelLoaded) {
-    if (gas) speed += 10 * dt;
-    else if (brake) speed -= 18 * dt;
-    else speed = THREE.MathUtils.damp(speed, 0, 0.8, dt);
+  updatePhysics(dt);
+  updateCamera(dt);
 
-    speed = THREE.MathUtils.clamp(speed, -8, 22);
-
-    let target = 0;
-    if (left) target = 1;
-    if (right) target = -1;
-
-    steering = THREE.MathUtils.damp(steering, target, 5, dt);
-
-    if (Math.abs(speed) > 0.1) {
-      truck.rotation.y += steering * 0.9 * (speed / 22) * dt;
-    }
-
-    truck.position.x += Math.sin(truck.rotation.y) * speed * dt;
-    truck.position.z += Math.cos(truck.rotation.y) * speed * dt;
-
-    truck.position.x = THREE.MathUtils.clamp(truck.position.x, -46, 46);
-    truck.position.z = THREE.MathUtils.clamp(truck.position.z, -46, 46);
-
-    updateWheels(dt);
-
-    if ($("speed")) {
-      $("speed").textContent = Math.round(Math.abs(speed) * 3.6);
-    }
-
-    if ($("gear")) {
-      $("gear").textContent =
-        speed < -0.1 ? "R" : speed > 0.1 ? "D" : "N";
-    }
-  }
-
-  updateCamera();
   renderer.render(scene, camera);
 }
 
 animate();
 
+// ===============================
+// RESIZE
+// ===============================
+
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+
   renderer.setSize(innerWidth, innerHeight);
 });
-      
+    
