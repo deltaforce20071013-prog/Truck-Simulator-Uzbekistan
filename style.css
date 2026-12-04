@@ -10,136 +10,150 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #87ceeb;
+  background: #101820;
   font-family: Arial, sans-serif;
   touch-action: none;
-  user-select: none;
 }
 
-#loadingScreen {
+#game {
   position: fixed;
   inset: 0;
-  z-index: 100;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #101820;
-  color: white;
-  text-align: center;
-}
-
-.loading-box {
-  width: 85%;
-  max-width: 420px;
-}
-
-.loading-box h1 {
-  font-size: 27px;
-  letter-spacing: 2px;
-}
-
-.loading-box p {
-  color: #f4b400;
-  margin: 8px 0 35px;
-  letter-spacing: 5px;
-}
-
-#loadingStatus {
-  margin-bottom: 12px;
-}
-
-.progress-track {
-  height: 14px;
-  width: 100%;
-  background: #333;
-  border-radius: 20px;
   overflow: hidden;
 }
 
-#loadingBar {
+canvas {
+  display: block;
+  width: 100%;
   height: 100%;
-  width: 0%;
-  background: #00d084;
-  transition: width .15s;
+  touch-action: none;
 }
 
-#loadingPercent {
-  margin-top: 15px;
-  font-size: 27px;
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: #101820;
+  gap: 15px;
 }
 
-#errorBox {
-  display: none;
-  margin-top: 20px;
-  padding: 12px;
-  background: #8b2525;
-  border-radius: 8px;
+#loading h2 {
+  letter-spacing: 3px;
+}
+
+#loading p {
+  color: #bbb;
   font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
-#retryButton {
-  display: none;
-  margin: 15px auto;
-  padding: 12px 25px;
-  border: none;
-  border-radius: 8px;
-  background: #f4b400;
-  font-weight: bold;
+.loader {
+  width: 48px;
+  height: 48px;
+  border: 4px solid #555;
+  border-top-color: #ffbd24;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.progress {
+  width: 220px;
+  height: 6px;
+  background: #333;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+#progressBar {
+  width: 0%;
+  height: 100%;
+  background: #ffbd24;
 }
 
 #hud {
-  position: fixed;
-  z-index: 5;
+  position: absolute;
   top: 15px;
   left: 15px;
-  display: flex;
-  gap: 10px;
-  color: white;
-}
-
-.speed-box, .gear-box {
-  background: #101820dd;
-  padding: 10px 15px;
-  border-radius: 10px;
-  text-align: center;
-}
-
-#speed {
-  font-size: 30px;
-  font-weight: bold;
-}
-
-.speed-box small {
-  display: block;
-  font-size: 10px;
-}
-
-.gear-box {
-  font-size: 22px;
-  font-weight: bold;
-}
-
-#cameraInfo {
-  position: fixed;
-  z-index: 5;
-  top: 15px;
   right: 15px;
-  padding: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   color: white;
-  background: #101820bb;
-  border-radius: 8px;
-  font-size: 12px;
   pointer-events: none;
 }
 
+.brand {
+  font-size: 17px;
+  font-weight: 900;
+  text-shadow: 0 2px 5px #000;
+}
+
+.brand span {
+  color: #ffbd24;
+  font-size: 12px;
+}
+
+#speed {
+  background: #111c;
+  padding: 9px 15px;
+  border-radius: 9px;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+#speed small {
+  font-size: 10px;
+  color: #ccc;
+}
+
+#gear {
+  background: #111c;
+  color: #ffbd24;
+  padding: 10px 15px;
+  border-radius: 8px;
+  font-weight: bold;
+}
+
+#message {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 12px;
+  background: #0009;
+  padding: 7px 12px;
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+#cameraControls {
+  position: absolute;
+  top: 115px;
+  right: 15px;
+}
+
+#cameraReset {
+  background: #17232ddd;
+  border: 1px solid #ffffff44;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
 #controls {
-  display: none;
-  position: fixed;
-  z-index: 10;
-  bottom: 20px;
+  position: absolute;
   left: 0;
-  width: 100%;
+  right: 0;
+  bottom: 20px;
+  display: flex;
   justify-content: space-between;
   align-items: end;
   padding: 0 20px;
@@ -152,52 +166,54 @@ html, body {
   pointer-events: auto;
 }
 
-.control-button {
-  width: 68px;
-  height: 68px;
-  border: 2px solid #ffffff99;
-  border-radius: 18px;
-  background: #17212dcc;
+.control, .pedal {
+  border: 1px solid #ffffff55;
   color: white;
-  font-size: 25px;
+  background: #15212dcc;
+  box-shadow: 0 4px 12px #0008;
   font-weight: bold;
   touch-action: none;
 }
 
+.control {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  font-size: 27px;
+}
+
+.pedal {
+  width: 75px;
+  height: 65px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+
 .gas {
-  background: #087c45dd;
-  width: 85px;
-  font-size: 15px;
+  background: #167b37dd;
 }
 
 .brake {
-  background: #a52222dd;
-  width: 85px;
-  font-size: 15px;
+  background: #a52c2cdd;
 }
 
-.control-button:active {
-  filter: brightness(1.5);
-  transform: scale(.95);
+.control.active, .pedal.active {
+  filter: brightness(1.6);
+  transform: scale(.94);
 }
 
-@media (orientation: portrait) {
-  #cameraInfo {
-    top: 65px;
-  }
-
+@media (orientation: landscape) {
   #controls {
     bottom: 15px;
-    padding: 0 10px;
   }
 
-  .control-button {
-    width: 58px;
-    height: 58px;
+  .control {
+    width: 72px;
+    height: 72px;
   }
 
-  .gas, .brake {
-    width: 68px;
-    font-size: 12px;
+  .pedal {
+    width: 85px;
+    height: 72px;
   }
 }
