@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+// SCENE
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x91b9d5);
 scene.fog = new THREE.Fog(0x91b9d5, 80, 350);
 
+// CAMERA
 const camera = new THREE.PerspectiveCamera(
   65, innerWidth / innerHeight, 0.1, 1000
 );
+camera.position.set(0, 5, 12);
 
-camera.position.set(0, 5, 11);
-
+// RENDERER
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance'
@@ -23,6 +25,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1;
 
 document.getElementById('game').prepend(renderer.domElement);
 
@@ -34,12 +37,11 @@ sun.position.set(-30, 60, 20);
 sun.castShadow = true;
 scene.add(sun);
 
-// TERRAIN
+// GROUND
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(500, 500),
   new THREE.MeshStandardMaterial({ color: 0x9a9a63 })
 );
-
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.08;
 ground.receiveShadow = true;
@@ -53,12 +55,11 @@ const road = new THREE.Mesh(
     roughness: 0.95
   })
 );
-
 road.rotation.x = -Math.PI / 2;
 road.position.y = 0;
 scene.add(road);
 
-// ROAD LINES
+// ROAD MARKINGS
 for (let z = -245; z < 250; z += 12) {
   const line = new THREE.Mesh(
     new THREE.PlaneGeometry(0.15, 6),
@@ -70,17 +71,18 @@ for (let z = -245; z < 250; z += 12) {
   scene.add(line);
 }
 
-// ROAD SIDES
+// ROAD EDGES
 for (const x of [-5.7, 5.7]) {
   const edge = new THREE.Mesh(
     new THREE.BoxGeometry(0.12, 0.12, 500),
     new THREE.MeshStandardMaterial({ color: 0xc8c4a7 })
   );
+
   edge.position.set(x, 0.05, 0);
   scene.add(edge);
 }
 
-// DISTANT LANDSCAPE
+// LANDSCAPE
 for (let i = 0; i < 30; i++) {
   const hill = new THREE.Mesh(
     new THREE.SphereGeometry(1, 12, 8),
@@ -103,7 +105,7 @@ for (let i = 0; i < 30; i++) {
   scene.add(hill);
 }
 
-// TRUCK MODEL
+// MAN TGX 2010
 const truck = new THREE.Group();
 scene.add(truck);
 
@@ -111,41 +113,74 @@ let truckReady = false;
 
 const loader = new GLTFLoader();
 
+const message = document.getElementById('message');
+const loading = document.getElementById('loading');
+
 loader.load(
   './Assets/Trucks/MAN/man-tgx.glb',
+
   (gltf) => {
     const model = gltf.scene;
 
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
+    // Original model dimensions
+    const originalBox = new THREE.Box3().setFromObject(model);
+    const originalSize = originalBox.getSize(new THREE.Vector3());
 
-    const largest = Math.max(size.x, size.y, size.z);
-    const scale = 4.5 / largest;
+    const largest = Math.max(
+      originalSize.x,
+      originalSize.y,
+      originalSize.z
+    );
 
+    // Scale model
+    const scale = 8 / largest;
     model.scale.setScalar(scale);
 
-    const newBox = new THREE.Box3().setFromObject(model);
-    model.position.y -= newBox.min.y;
+    // Center model and place wheels on ground
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
 
+    model.position.x -= center.x;
+    model.position.y -= box.min.y;
+    model.position.z -= center.z;
+
+    // Shadows
     model.traverse((obj) => {
       if (obj.isMesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
+
+        if (obj.material) {
+          obj.material.needsUpdate = true;
+        }
       }
     });
 
     truck.add(model);
     truckReady = true;
 
-    document.getElementById('loading').style.display = 'none';
-    document.getElementById('message').textContent =
-      'MAN TGX yuklandi';
+    if (loading) loading.style.display = 'none';
+    if (message) message.textContent = 'MAN TGX 2010 V8 yuklandi!';
   },
-  undefined,
+
+  (progress) => {
+    if (progress.total > 0 && message) {
+      const percent = Math.round(
+        progress.loaded / progress.total * 100
+      );
+      message.textContent = `MAN yuklanmoqda: ${percent}%`;
+    }
+  },
+
   (error) => {
-    document.getElementById('message').textContent =
-      'MAN modeli topilmadi. Assets papkasini tekshiring.';
-    console.error(error);
+    console.error('MAN model loading error:', error);
+
+    if (loading) loading.style.display = 'none';
+
+    if (message) {
+      message.textContent =
+        'Model yuklanmadi. Fayl manzili va nomini tekshiring.';
+    }
   }
 );
 
@@ -159,17 +194,24 @@ const input = {
 
 function bindButton(id, key) {
   const el = document.getElementById(id);
+  if (!el) return;
 
-  el.addEventListener('pointerdown', e => {
+  el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     input[key] = true;
-    el.setPointerCapture(e.pointerId);
+
+    if (el.setPointerCapture) {
+      el.setPointerCapture(e.pointerId);
+    }
   });
 
-  ['pointerup', 'pointercancel', 'lostpointercapture']
-    .forEach(event => el.addEventListener(event, () => {
-      input[key] = false;
-    }));
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(
+    (event) => {
+      el.addEventListener(event, () => {
+        input[key] = false;
+      });
+    }
+  );
 }
 
 bindButton('gas', 'gas');
@@ -177,21 +219,32 @@ bindButton('brake', 'brake');
 bindButton('left', 'left');
 bindButton('right', 'right');
 
+// DRIVING
 let speed = 0;
 let steering = 0;
+
+const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
 
-  const dt = Math.min(renderer.info.render.frame ? 0.016 : 0.016, 0.033);
+  const dt = Math.min(clock.getDelta(), 0.05);
 
-  if (input.gas) speed += 12 * dt;
-  else speed -= 2 * dt;
+  // Acceleration
+  if (input.gas) {
+    speed += 12 * dt;
+  } else {
+    speed -= 2 * dt;
+  }
 
-  if (input.brake) speed -= 25 * dt;
+  // Braking
+  if (input.brake) {
+    speed -= 25 * dt;
+  }
 
   speed = THREE.MathUtils.clamp(speed, 0, 120);
 
+  // Steering
   if (input.left) steering -= 1.5 * dt;
   if (input.right) steering += 1.5 * dt;
 
@@ -200,38 +253,49 @@ function animate() {
 
   if (truckReady) {
     truck.position.z -= speed * dt * 0.12;
+
     truck.position.x += steering * speed * dt * 0.025;
+
     truck.position.x = THREE.MathUtils.clamp(
       truck.position.x, -3.5, 3.5
     );
+
+    truck.rotation.y = -steering * 0.25;
   }
 
+  // FOLLOW CAMERA
   camera.position.x +=
     (truck.position.x - camera.position.x) * 0.04;
 
-  camera.position.z = truck.position.z + 11;
+  camera.position.z = truck.position.z + 12;
   camera.position.y = 5;
 
   camera.lookAt(
     truck.position.x,
-    1.5,
+    1.8,
     truck.position.z - 3
   );
 
-  document.getElementById('speed').textContent =
-    Math.round(speed);
+  // SPEED DISPLAY
+  const speedDisplay = document.getElementById('speed');
+  const gearDisplay = document.getElementById('gear');
 
-  document.getElementById('gear').textContent =
-    speed < 1 ? 'N' : 'D';
+  if (speedDisplay) {
+    speedDisplay.textContent = Math.round(speed);
+  }
+
+  if (gearDisplay) {
+    gearDisplay.textContent = speed < 1 ? 'N' : 'D';
+  }
 
   renderer.render(scene, camera);
 }
 
 animate();
 
+// RESIZE
 window.addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-  
