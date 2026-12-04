@@ -5,8 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Truck Simulator Uzbekistan</title>
-  <link rel="stylesheet" href="./style.css">
-
+  <link rel="stylesheet" href="style.css">
   <script type="importmap">
   {
     "imports": {
@@ -17,43 +16,38 @@
   </script>
 </head>
 <body>
+  <div id="loading">
+    <div class="loader"></div>
+    <h2>TRUCK SIMULATOR</h2>
+    <p id="loadingText">MAN TGX yuklanmoqda: 0%</p>
+    <div class="progress"><div id="progressBar"></div></div>
+  </div>
 
-  <div id="loadingScreen">
-    <div class="loading-box">
-      <h1>TRUCK SIMULATOR</h1>
-      <p>UZBEKISTAN</p>
-      <div id="loadingStatus">MAN TGX yuklanmoqda...</div>
-      <div class="progress-track">
-        <div id="loadingBar"></div>
+  <div id="game">
+    <div id="hud">
+      <div class="brand">MAN TGX <span>2010</span></div>
+      <div id="speed">0 <small>km/h</small></div>
+      <div id="gear">N</div>
+    </div>
+
+    <div id="message">MAN TGX tayyorlanmoqda...</div>
+
+    <div id="cameraControls">
+      <button id="cameraReset">CAMERA</button>
+    </div>
+
+    <div id="controls">
+      <div class="steering">
+        <button id="left" class="control">◀</button>
+        <button id="right" class="control">▶</button>
       </div>
-      <h2 id="loadingPercent">0%</h2>
-      <div id="errorBox"></div>
-      <button id="retryButton">QAYTA URINISH</button>
+      <div class="pedals">
+        <button id="brake" class="pedal brake">TORMOZ</button>
+        <button id="gas" class="pedal gas">GAZ</button>
+      </div>
     </div>
   </div>
 
-  <div id="hud">
-    <div class="speed-box">
-      <span id="speed">0</span>
-      <small>KM/H</small>
-    </div>
-    <div class="gear-box" id="gear">N</div>
-  </div>
-
-  <div id="cameraInfo">Tashqi kamera: ekranni suring</div>
-
-  <div id="controls">
-    <div class="steering">
-      <button id="left" class="control-button">◀</button>
-      <button id="right" class="control-button">▶</button>
-    </div>
-
-    <div class="pedals">
-      <button id="brake" class="control-button brake">TORMOZ</button>
-      <button id="gas" class="control-button gas">GAZ</button>
-    </div>
-  </div>
-
-  <script type="module" src="./script.js"></script>
+  <script type="module" src="script.js"></script>
 </body>
 </html>
