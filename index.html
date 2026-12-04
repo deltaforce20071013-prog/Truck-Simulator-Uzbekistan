@@ -1,0 +1,40 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Truck Simulator Uzbekistan</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="game">
+    <div id="loading">TRUCK SIMULATOR UZBEKISTAN</div>
+    <div id="hud">
+      <div class="speed"><span id="speed">0</span> <small>KM/H</small></div>
+      <div class="gear" id="gear">N</div>
+      <div class="location">🇺🇿 O'ZBEKISTON</div>
+    </div>
+    <div id="message">MAN TGX modelini kutmoqda...</div>
+    <div id="controls">
+      <div class="steering">
+        <button id="left">◀</button>
+        <button id="right">▶</button>
+      </div>
+      <div class="pedals">
+        <button id="brake">BRAKE</button>
+        <button id="gas">GAS</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
