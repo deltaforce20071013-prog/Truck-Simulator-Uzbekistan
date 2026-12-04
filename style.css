@@ -1,0 +1,111 @@
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+}
+
+body {
+  overflow: hidden;
+  background: #87a9bd;
+  font-family: Arial, sans-serif;
+}
+
+#game {
+  width: 100vw;
+  height: 100dvh;
+  position: relative;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#hud {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  right: 15px;
+  display: flex;
+  justify-content: space-between;
+  color: white;
+  pointer-events: none;
+  text-shadow: 0 2px 5px #000;
+}
+
+.speed {
+  font-size: 35px;
+  font-weight: bold;
+}
+
+.speed small {
+  font-size: 12px;
+}
+
+.gear, .location {
+  background: #111c;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+#loading {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+  color: white;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#message {
+  position: absolute;
+  top: 85px;
+  left: 12px;
+  color: white;
+  font-size: 12px;
+  text-shadow: 0 2px 5px black;
+  pointer-events: none;
+}
+
+#controls {
+  position: absolute;
+  bottom: 22px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+}
+
+button {
+  width: 65px;
+  height: 65px;
+  border: 1px solid #ffffff88;
+  border-radius: 15px;
+  background: #101820bb;
+  color: white;
+  font-weight: bold;
+  font-size: 17px;
+  user-select: none;
+}
+
+button:active {
+  background: #557c9c;
+}
+
+.pedals {
+  display: flex;
+  gap: 12px;
+}
+
+#gas {
+  background: #167b45dd;
+}
+
+#brake {
+  background: #a52d2ddd;
+}
