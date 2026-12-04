@@ -3,9 +3,12 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#101820">
   <title>Truck Simulator Uzbekistan</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css">
+
   <script type="importmap">
   {
     "imports": {
@@ -15,26 +18,66 @@
   }
   </script>
 </head>
+
 <body>
-  <div id="game">
-    <div id="loading">TRUCK SIMULATOR UZBEKISTAN</div>
-    <div id="hud">
-      <div class="speed"><span id="speed">0</span> <small>KM/H</small></div>
-      <div class="gear" id="gear">N</div>
-      <div class="location">🇺🇿 O'ZBEKISTON</div>
-    </div>
-    <div id="message">MAN TGX modelini kutmoqda...</div>
-    <div id="controls">
-      <div class="steering">
-        <button id="left">◀</button>
-        <button id="right">▶</button>
+  <main id="game">
+
+    <div id="loading-screen">
+      <div class="loading-card">
+        <h1>TRUCK SIMULATOR</h1>
+        <p class="subtitle">UZBEKISTAN</p>
+
+        <div id="loading-status">O‘yin tayyorlanmoqda...</div>
+
+        <div class="progress-track">
+          <div id="progress-bar"></div>
+        </div>
+
+        <div class="progress-info">
+          <span id="progress-percent">0%</span>
+          <span id="progress-label">Loading</span>
+        </div>
+
+        <div id="error-box" hidden>
+          <strong>YUKLASHDA XATOLIK</strong>
+          <p id="error-message"></p>
+          <button id="retry-button">QAYTA URINISH</button>
+        </div>
       </div>
-      <div class="pedals">
-        <button id="brake">BRAKE</button>
-        <button id="gas">GAS</button>
+    </div>
+
+    <div id="hud" hidden>
+      <div class="hud-left">
+        <div class="speed-box">
+          <span id="speed">0</span>
+          <small>KM/H</small>
+        </div>
+        <div class="gear-box">
+          UZATMA: <strong id="gear">N</strong>
+        </div>
+      </div>
+
+      <div class="vehicle-name">MAN TGX 2010 V8</div>
+    </div>
+
+    <div id="controls" hidden>
+      <div class="steering-controls">
+        <button id="left" class="control-btn">◀</button>
+        <button id="right" class="control-btn">▶</button>
+      </div>
+
+      <div class="pedal-controls">
+        <button id="brake" class="control-btn brake-btn">
+          TORMOZ
+        </button>
+        <button id="gas" class="control-btn gas-btn">
+          GAZ
+        </button>
       </div>
     </div>
-  </div>
-  <script type="module" src="game.js"></script>
+
+  </main>
+
+  <script type="module" src="./script.js"></script>
 </body>
 </html>
