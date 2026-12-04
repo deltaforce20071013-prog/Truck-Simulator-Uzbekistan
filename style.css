@@ -3,109 +3,243 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101820;
+  font-family: Arial, sans-serif;
   touch-action: none;
 }
 
-body {
-  overflow: hidden;
-  background: #87a9bd;
-  font-family: Arial, sans-serif;
-}
-
 #game {
-  width: 100vw;
-  height: 100dvh;
   position: relative;
-}
-
-canvas {
-  display: block;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
+#game canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* LOADING */
+#loading-screen {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 19, 28, 0.94);
+  color: white;
+}
+
+.loading-card {
+  width: min(420px, 100%);
+  padding: 28px 22px;
+  border: 1px solid #354958;
+  border-radius: 16px;
+  background: #172733;
+  text-align: center;
+}
+
+.loading-card h1 {
+  font-size: 23px;
+  letter-spacing: 2px;
+}
+
+.subtitle {
+  margin-top: 6px;
+  margin-bottom: 35px;
+  color: #8ca7b8;
+  letter-spacing: 5px;
+  font-size: 12px;
+}
+
+#loading-status {
+  min-height: 24px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: #dce8ef;
+}
+
+.progress-track {
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #34434e;
+}
+
+#progress-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 20px;
+  background: #28b879;
+  transition: width 0.2s ease;
+}
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #b5c8d3;
+}
+
+#error-box {
+  margin-top: 22px;
+  padding: 14px;
+  border: 1px solid #a34b4b;
+  border-radius: 10px;
+  background: #382020;
+  text-align: left;
+}
+
+#error-box strong {
+  color: #ff8585;
+}
+
+#error-message {
+  margin-top: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffe0e0;
+}
+
+#retry-button {
+  width: 100%;
+  margin-top: 15px;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #c64c4c;
+  color: white;
+  font-weight: bold;
+}
+
+/* HUD */
 #hud {
   position: absolute;
-  top: 15px;
-  left: 15px;
-  right: 15px;
+  z-index: 5;
+  inset: 12px 14px auto;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   color: white;
   pointer-events: none;
-  text-shadow: 0 2px 5px #000;
 }
 
-.speed {
-  font-size: 35px;
+.speed-box,
+.gear-box {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 9px 13px;
+  border: 1px solid #65727a;
+  border-radius: 9px;
+  background: rgba(10, 18, 24, 0.78);
+}
+
+.speed-box span {
+  font-size: 27px;
   font-weight: bold;
 }
 
-.speed small {
+.speed-box small {
+  font-size: 10px;
+}
+
+.gear-box {
+  display: flex;
+  margin-top: 7px;
   font-size: 12px;
 }
 
-.gear, .location {
-  background: #111c;
-  padding: 12px;
+.vehicle-name {
+  padding: 10px 13px;
   border-radius: 8px;
-}
-
-#loading {
-  position: absolute;
-  top: 45%;
-  width: 100%;
-  text-align: center;
-  color: white;
-  z-index: 2;
-  pointer-events: none;
-}
-
-#message {
-  position: absolute;
-  top: 85px;
-  left: 12px;
-  color: white;
+  background: rgba(10, 18, 24, 0.78);
   font-size: 12px;
-  text-shadow: 0 2px 5px black;
-  pointer-events: none;
+  font-weight: bold;
 }
 
+/* CONTROLS */
 #controls {
   position: absolute;
-  bottom: 22px;
-  left: 18px;
-  right: 18px;
+  z-index: 6;
+  inset: auto 18px 20px;
   display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: end;
+  pointer-events: none;
 }
 
-button {
+.steering-controls,
+.pedal-controls {
+  display: flex;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.control-btn {
   width: 65px;
   height: 65px;
-  border: 1px solid #ffffff88;
+  border: 2px solid rgba(255,255,255,0.65);
   border-radius: 15px;
-  background: #101820bb;
+  background: rgba(20, 31, 40, 0.85);
   color: white;
+  font-size: 22px;
   font-weight: bold;
-  font-size: 17px;
+  touch-action: none;
   user-select: none;
 }
 
-button:active {
-  background: #557c9c;
+.control-btn:active {
+  background: #526a78;
+  transform: scale(0.96);
 }
 
-.pedals {
-  display: flex;
-  gap: 12px;
+.brake-btn,
+.gas-btn {
+  width: 78px;
+  font-size: 13px;
 }
 
-#gas {
-  background: #167b45dd;
+.brake-btn {
+  background: rgba(170, 48, 48, 0.9);
 }
 
-#brake {
-  background: #a52d2ddd;
+.gas-btn {
+  background: rgba(27, 139, 81, 0.9);
+}
+
+@media (orientation: portrait) {
+  .loading-card h1 {
+    font-size: 19px;
+  }
+
+  .control-btn {
+    width: 56px;
+    height: 56px;
+  }
+
+  .brake-btn,
+  .gas-btn {
+    width: 65px;
+    font-size: 11px;
+  }
 }
